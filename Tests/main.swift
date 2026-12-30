@@ -26,6 +26,45 @@ private func band(_ display: CGRect, margin: CGFloat = 2) -> EdgeBand {
     EdgeBand(spanStart: display.minX, spanEnd: display.maxX, edge: .top, boundary: display.minY, margin: margin)
 }
 
+// Synthetic hovers target the content edge without moving the local pointer there.
+do {
+    func hover(_ point: CGPoint, _ bands: [EdgeBand], flags: CGEventFlags = [],
+               type: CGEventType = .mouseMoved, pid: Int32? = 42) -> RemoteHover? {
+        let local = adjustedLocation(point, flags: flags, bands: bands, keys: .standard)
+        return RemoteHover.plan(point: point, local: local, margin: 8, type: type, flags: flags, pid: pid)
+    }
+    let top = band(MAIN, margin: 8)
+    let point = CGPoint(x: 250, y: 5)
+    let first = hover(point, [top])
+    check(first?.point == CGPoint(x: 250, y: 0), "remote top row")
+    check(hover(CGPoint(x: 250, y: 39), [band(MAIN, margin: 46)])?.point.y == 38, "camera inset retained")
+    check(hover(CGPoint(x: 50, y: -1079), [band(ABOVE, margin: 8)])?.point.y == -1080, "negative origin")
+    let bottom = hover(CGPoint(x: 250, y: 994), [bottomBand(MAIN)])
+    check(bottom?.point == CGPoint(x: 250, y: 999), "remote bottom row")
+    for side in [Edge.left, Edge.right] {
+        let bands = [top] + edgeBands(side, for: MAIN, displays: [MAIN], margin: 8)
+        let x: CGFloat = side == .left ? 3 : 1596
+        let target: CGFloat = side == .left ? 0 : 1599
+        check(hover(CGPoint(x: x, y: 500), bands)?.point == CGPoint(x: target, y: 500), "side Dock")
+        check(hover(CGPoint(x: x, y: 2), bands)?.point == CGPoint(x: target, y: 0), "corner")
+    }
+    check(hover(point, [top], flags: .maskShift) == nil, "Shift is local")
+    check(hover(point, [top], flags: .maskCommand)?.flags == .maskCommand, "retain modifiers")
+    check(hover(point, [top], pid: nil) == nil, "no synthetic hover without a target")
+    check(hover(point, []) == nil, "no hover in shared gap")
+    check(hover(CGPoint(x: 50, y: 80), [top]) == nil, "interior is unchanged")
+    for type in [CGEventType.leftMouseDown, .leftMouseUp, .rightMouseDragged, .otherMouseDown, .scrollWheel] {
+        check(hover(point, [top], type: type) == nil, "only plain motion creates hover")
+    }
+    var buffer = HoverBuffer()
+    check(buffer.replace(first, now: 0), "first move schedules")
+    check(!buffer.replace(bottom, now: 0.002), "coalesce burst")
+    check(buffer.take(now: 0.008) == bottom, "last move wins")
+    check(buffer.replace(first, now: 1), "rearm")
+    check(!buffer.replace(nil, now: 1.002) && buffer.take(now: 1.008) == nil, "cancel on exit")
+    check(buffer.replace(first, now: 2) && buffer.take(now: 3) == nil, "discard stale move")
+}
+
 // Clamping inside one band.
 do {
     let main = band(MAIN)

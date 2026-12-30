@@ -103,7 +103,13 @@ private final class Monitor {
         }
         let observation = observeFront(margin: options.margin)
         let isChanged = hold.update(observation.sighting)
-        publish()
+        // Keep local protection through transient AX failures, but only send
+        // remote moves for a freshly confirmed full-screen window.
+        if case .windows(let bands) = observation.sighting, !bands.isEmpty {
+            publish(pid: observation.pid)
+        } else {
+            publish()
+        }
         if isChanged {
             log("\(describeState(bands: hold.bands, margin: options.margin)) \(observation.detail)")
         } else if options.isVerbose && observation.detail != lastDetail {
@@ -133,8 +139,10 @@ private final class Monitor {
 
     /// Hands the held bands to the tap, and keeps the tap on only while there
     /// is something to enforce.
-    private func publish() {
-        activeGuard.set(GuardSettings(bands: hold.bands, keys: options.keys))
+    private func publish(pid: pid_t? = nil) {
+        let settings = GuardSettings(pid: pid, margin: options.margin, bands: hold.bands, keys: options.keys)
+        if settings != activeGuard.get() { scheduleHover(nil) }
+        activeGuard.set(settings)
         if hold.bands.isEmpty {
             isTapHeldOff = false
         }

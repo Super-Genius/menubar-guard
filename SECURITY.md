@@ -19,7 +19,7 @@ menubar-guard runs with the macOS Accessibility permission. That permission is p
 
 - It reads the position, size and full-screen state of windows that belong to Screen Sharing (`com.apple.ScreenSharing`). It does not read windows of other apps.
 - Its event tap is switched on only while Screen Sharing is in front and full screen. The rest of the time, pointer events do not pass through the program.
-- The tap moves pointer events away from the top and local Dock edges. It checks the configured modifier flags on those events. It does not monitor keystrokes or create or drop events.
+- The tap moves pointer events away from the top and local Dock edges. It checks the configured modifier flags on those events. It does not monitor keystrokes. For guarded mouse moves it can send a synthetic mouse move directly to the frontmost Screen Sharing process. It never creates clicks, drags, or key events.
 - It reads the local Dock orientation through macOS preferences.
 - It does not record the screen, read files, or use the network.
 - It logs changes to `~/Library/Logs/menubar-guard.log`. Other front apps appear only as `front=other`. For Screen Sharing, a log line includes the size, position and full-screen flag of each window. The log has no window titles and no typed text.

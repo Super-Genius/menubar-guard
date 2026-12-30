@@ -9,7 +9,7 @@ The program has two parts that share one value: the list of strips to keep the p
 - **The monitor** runs on the main thread. It checks every half second. It also checks at once when the front app, the Space, the login session or the display layout changes, after wake, and when macOS switches the event tap off. Each check decides which strips should be active.
 - **The event tap** runs on its own thread. While it is on, it sees every pointer event before other apps do. If an event lands inside an active strip, the tap moves it down to just below the strip.
 
-The strip list sits behind an unfair lock, which passes priority to whoever holds it, so the user-interactive tap thread never waits behind a slower thread. The monitor publishes the list. The display callback, the signal handlers and every exit path clear it. The tap only reads it, once per event, and does nothing else, so it stays fast.
+The strip list sits behind an unfair lock, which passes priority to whoever holds it, so the user-interactive tap thread never waits behind a slower thread. The monitor publishes the list. The display callback, the signal handlers and every exit path clear it. The tap reads one snapshot per event and queues at most one pending hover.
 
 ## Deciding when to block
 
@@ -45,6 +45,10 @@ During each Screen Sharing check, the monitor reads `orientation` from `com.appl
 ### Which events are moved
 
 The tap moves the pointer on moves, drags, and button presses and releases (left, right and other buttons). An earlier version moved only plain moves. Clicks at the very top then used the original position, and the remote menu bar could not be clicked at the top pixel. Moving every positional event keeps clicks and the visible pointer in the same place.
+
+### Remote hover
+
+When the tap clamps plain motion, it subtracts the configured margin from the safe top or left coordinate, or adds it at the bottom or right. This keeps the camera inset and maps corners on both axes. The original event stays clamped. After an 8 ms delay the main queue posts the latest hover with `postToPid` only if the frontmost app still matches the observed Screen Sharing PID. This delay gives the local move time to arrive first but cannot guarantee delivery order. A marker prevents recursion. Ordinary movement away, button events, drags and overrides cancel pending delivery. The guard drops moves older than 100 ms and skips forwarding during unreadable window observations.
 
 ### Override keys
 

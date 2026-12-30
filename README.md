@@ -10,6 +10,14 @@ This fork of [tbaur/menubar-guard](https://github.com/tbaur/menubar-guard) guard
 
 Hold **Shift** and move to the top for local window controls or toward the Dock to reveal it. Release Shift to resume protection on the next pointer event.
 
+## Auto-hidden remote controls
+
+Move toward the remote menu bar or Dock without holding Shift. At a guarded edge, the local pointer stops inside the window. The guard sends a separate hover to the edge of the Screen Sharing window. Edges without a guard work normally. Shift still lets the local pointer through.
+
+This feature is experimental. It assumes the remote image fills the window. Black borders or a Screen Sharing version that ignores targeted mouse moves can prevent the remote bar from opening. The guard never sends synthetic clicks or drags.
+
+To check it, enable auto-hide on the remote Mac. In full-screen Screen Sharing, test the top and Dock edges, then move inward to click a visible item. Repeat while holding Shift to reach local controls. Check that leaving the window or switching apps stops remote hovers.
+
 ## Choose the override keys
 
 Run one of these commands from the project directory. The login agent saves your choice across logins.
@@ -103,7 +111,7 @@ Only one copy runs at a time. A second copy waits until the first one exits.
 
 - It knows only Apple's Screen Sharing app.
 - It reads full-screen state from the undocumented `AXFullScreen` attribute. If a window does not report it, it checks whether the window exactly fills a display.
-- Auto-hidden remote menus and Docks may also need the override to reach the exact edge.
+- The local guard cannot confirm that the remote Mac received a hover.
 - The guard follows the local Dock position. If macOS reports no position, the guard uses the bottom. Shared edges stay open where displays meet.
 - The multi-display rules are unit tested, but have only been tried on a single display.
 

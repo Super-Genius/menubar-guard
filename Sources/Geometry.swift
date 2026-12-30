@@ -166,3 +166,44 @@ func bandsForFullScreen(windows: [WindowInfo], displays: [CGRect], margin: CGFlo
             + edgeBands(dock, for: display, displays: displays, margin: margin)
     }
 }
+
+struct RemoteHover: Equatable, Sendable {
+    static let marker: Int64 = 0x4D4247484F564552
+    let point: CGPoint
+    let flags: CGEventFlags
+    let pid: Int32
+
+    // The local target is exactly one configured margin inside the content.
+    // Undo that margin only on clamped axes, preserving any camera inset.
+    static func plan(point: CGPoint, local: CGPoint?, margin: CGFloat,
+                     type: CGEventType, flags: CGEventFlags, pid: Int32?) -> RemoteHover? {
+        guard type == .mouseMoved, let local, let pid, pid > 0, local != point else { return nil }
+        func edge(_ original: CGFloat, _ safe: CGFloat) -> CGFloat {
+            if original == safe { return safe }
+            return original < safe ? safe - margin : safe + margin
+        }
+        let target = CGPoint(x: edge(point.x, local.x), y: edge(point.y, local.y))
+        return RemoteHover(point: target, flags: flags, pid: pid)
+    }
+}
+
+/// Keep at most one delivery scheduled. A later ordinary move, click, drag,
+/// or override cancels the pending hover before it can reach Screen Sharing.
+struct HoverBuffer: Sendable {
+    private var pending: RemoteHover?
+    private var scheduled = false
+    private var updatedAt: Double = 0
+
+    mutating func replace(_ hover: RemoteHover?, now: Double) -> Bool {
+        pending = hover
+        updatedAt = now
+        guard hover != nil, !scheduled else { return false }
+        scheduled = true
+        return true
+    }
+
+    mutating func take(now: Double) -> RemoteHover? {
+        defer { pending = nil; scheduled = false }
+        return now - updatedAt < 0.1 ? pending : nil
+    }
+}

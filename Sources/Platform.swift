@@ -48,7 +48,9 @@ final class Locked<Value: Sendable>: Sendable {
 
 /// Strips the tap keeps the pointer out of. The monitor publishes them. The
 /// display callback, the signal handlers and every exit path clear them.
-struct GuardSettings: Sendable {
+struct GuardSettings: Equatable, Sendable {
+    var pid: pid_t?
+    var margin: CGFloat = Options.DEFAULT_MARGIN
     var bands: [EdgeBand] = []
     var keys: OverrideKeys = .standard
 }
@@ -68,8 +70,26 @@ private func notifyMain(_ name: Notification.Name) {
     }
 }
 
-// The callback runs on the tap thread for every pointer event while the tap
-// is on, so it reads one locked value and does nothing else.
+private let hoverBuffer = Locked(HoverBuffer())
+
+func scheduleHover(_ hover: RemoteHover?) {
+    guard hoverBuffer.update({ $0.replace(hover, now: uptime()) }) else { return }
+    // Let the original clamped event reach the app first. Never post globally.
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(8)) {
+        guard let next = hoverBuffer.update({ $0.take(now: uptime()) }) else { return }
+        let current = activeGuard.get()
+        guard current.pid == next.pid, !current.bands.isEmpty,
+              let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier == next.pid, app.bundleIdentifier == SCREEN_SHARING_BUNDLE_ID,
+              !CGEventSource.flagsState(.combinedSessionState).contains(current.keys.flags),
+              let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                                 mouseCursorPosition: next.point, mouseButton: .left) else { return }
+        move.flags = next.flags
+        move.setIntegerValueField(.eventSourceUserData, value: RemoteHover.marker)
+        move.postToPid(next.pid)
+    }
+}
+
 private func tapCallback(
     proxy: CGEventTapProxy,
     type: CGEventType,
@@ -78,16 +98,21 @@ private func tapCallback(
 ) -> Unmanaged<CGEvent>? {
     switch type {
     case .tapDisabledByTimeout:
+        scheduleHover(nil)
         tapDisables.update { $0.byTimeout += 1 }
         notifyMain(TAP_DISABLED)
     case .tapDisabledByUserInput:
+        scheduleHover(nil)
         tapDisables.update { $0.byUserInput += 1 }
         notifyMain(TAP_DISABLED)
     default:
+        if event.getIntegerValueField(.eventSourceUserData) == RemoteHover.marker { break }
         let settings = activeGuard.get()
-        if let moved = adjustedLocation(event.location, flags: event.flags, bands: settings.bands, keys: settings.keys) {
-            event.location = moved
-        }
+        let point = event.location
+        let local = adjustedLocation(point, flags: event.flags, bands: settings.bands, keys: settings.keys)
+        if let local { event.location = local }
+        scheduleHover(RemoteHover.plan(point: point, local: local, margin: settings.margin,
+                                       type: type, flags: event.flags, pid: settings.pid))
     }
     return Unmanaged.passUnretained(event)
 }
@@ -313,6 +338,7 @@ func accessibilityWindows(pid: pid_t) -> [WindowInfo]? {
 struct Observation {
     let sighting: Sighting
     let detail: String
+    var pid: pid_t?
 }
 
 /// Reads Screen Sharing's windows, whether or not it is in front.
@@ -338,7 +364,7 @@ func observeFront(margin: CGFloat) -> Observation {
         return Observation(sighting: .notFront, detail: "front=other")
     }
     let seen = observeScreenSharing(pid: front.processIdentifier, margin: margin)
-    return Observation(sighting: seen.sighting, detail: "front=screen-sharing \(seen.detail)")
+    return Observation(sighting: seen.sighting, detail: "front=screen-sharing \(seen.detail)", pid: front.processIdentifier)
 }
 
 func runningScreenSharing() -> NSRunningApplication? {
