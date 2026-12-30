@@ -51,16 +51,29 @@ do {
 // Both edges require both modifiers. A single modifier or Shift still guards.
 do {
     let bands = bandsForFullScreen(windows: [WindowInfo(frame: MAIN, isFullScreen: true)], displays: [MAIN], margin: 8)
+    let chord = try OverrideKeys.parse("ctrl+option")
+    check((try? parseOptions([]))?.keys == .standard, "default is Shift")
+    check(OverrideKeys.standard.flags == .maskShift, "default flag is Shift")
+    check(chord.label == "Control+Option", "canonical names")
+    let custom = try parseOptions(["--keys", "Cmd+ALT+Shift"])
+    check(custom.keys.flags == [.maskCommand, .maskAlternate, .maskShift], "custom modifiers")
+    check(throwsError(["--keys"]) == .missingValue("--keys"), "missing keys")
+    for bad in ["", "+", "+shift", "cmd+", "ctrl++option", "ctrl+control", "a", "cmd+space"] {
+        check(throwsError(["--keys", bad]) == .badKeys(bad), "reject invalid keys")
+    }
     let guarded: [CGEventFlags] = [[], .maskShift, .maskControl, .maskAlternate]
     for (y, expected) in [(0.0, 8.0), (999.0, 991.0), (998.5, 991.0)] {
         let point = CGPoint(x: 100, y: y)
         let moved = CGPoint(x: 100, y: expected)
+        check(adjustedLocation(point, flags: .maskShift, bands: bands, keys: .standard) == nil, "Shift bypasses by default")
+        check(adjustedLocation(point, flags: chord.flags, bands: bands, keys: .standard) == moved, "unconfigured chord still guards")
+        check(adjustedLocation(point, flags: [chord.flags, .maskShift], bands: bands, keys: chord) == nil, "extra modifiers allowed")
         for flags in guarded {
-            check(adjustedLocation(point, flags: flags, bands: bands) == moved, "edge stays guarded")
+            check(adjustedLocation(point, flags: flags, bands: bands, keys: chord) == moved, "edge stays guarded")
         }
-        check(adjustedLocation(point, flags: [.maskControl, .maskAlternate], bands: bands) == nil, "both keys override")
-        check(adjustedLocation(point, flags: [], bands: []) == nil, "no bands leaves pointer alone")
-        check(adjustedLocation(moved, flags: [], bands: bands) == nil, "margin stays reachable")
+        check(adjustedLocation(point, flags: [.maskControl, .maskAlternate], bands: bands, keys: chord) == nil, "both keys override")
+        check(adjustedLocation(point, flags: [], bands: [], keys: chord) == nil, "no bands leaves pointer alone")
+        check(adjustedLocation(moved, flags: [], bands: bands, keys: chord) == nil, "margin stays reachable")
     }
     check(clamp(CGPoint(x: 100, y: 1000), bands: bands) == nil, "next display is outside")
     let below = CGRect(x: 400, y: MAIN.maxY, width: 600, height: 800)

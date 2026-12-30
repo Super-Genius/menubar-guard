@@ -9,6 +9,8 @@
 		<string>@BIN@</string>
 		<string>--margin</string>
 		<string>@MARGIN@</string>
+		<string>--keys</string>
+		<string>@KEYS@</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

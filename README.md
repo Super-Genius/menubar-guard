@@ -8,7 +8,19 @@
 
 This fork of [tbaur/menubar-guard](https://github.com/tbaur/menubar-guard) guards both edges while Apple's Screen Sharing is frontmost and full screen.
 
-Hold **Control+Option (⌃⌥)** and move to the top for the local menu bar and window controls, or to the bottom for the local Dock. Release either key to resume protection on the next pointer event. Shift alone leaves protection on.
+Hold **Shift** and move to the top for local window controls or to the bottom for the Dock. Release Shift to resume protection on the next pointer event.
+
+## Choose the override keys
+
+Run one of these commands from the project directory. The login agent saves your choice across logins.
+
+```sh
+make install KEYS=ctrl+option
+make install KEYS=cmd+shift
+make install KEYS=shift
+```
+
+Use one or more of `shift`, `control` (`ctrl`), `option` (`alt`), and `command` (`cmd`). Join them with `+` without spaces. Order and case do not matter. Hold all selected keys together. Extra modifiers are allowed. Reinstalling without `KEYS` restores Shift.
 
 ## Requirements
 
@@ -52,14 +64,15 @@ If the agent is ever left waiting for the permission, it notices the grant withi
 ## Usage
 
 ```text
-menubar-guard [--margin POINTS] [--verbose]
-menubar-guard --check [--margin POINTS]
+menubar-guard [--margin POINTS] [--keys KEYS] [--verbose]
+menubar-guard --check [--margin POINTS] [--keys KEYS]
 menubar-guard --version | --help
 ```
 
 | Option | Meaning |
 |---|---|
 | `--margin POINTS` | How far each guard reaches into the full-screen window, 1 to 40. Default 8. On a Mac with a notch or Dynamic Island, the top guard also covers the black menu bar area above the window. |
+| `--keys KEYS` | Override modifiers, for example `ctrl+option`. Default `shift`. |
 | `--verbose` | Log every change in what the program sees, not only on and off. |
 | `--check` | Print what the program sees right now, including Screen Sharing's windows when it is not in front, then exit. |
 
@@ -80,17 +93,17 @@ Only one copy runs at a time. A second copy waits until the first one exits.
 
 **This Mac's menu bar still comes down.** Put Screen Sharing in full screen and run `make status`. If the last line says `state=off`, the rest of the line says why. If it says `state=on`, the strip is too short for this Mac. Try `make install MARGIN=12`.
 
-**I need the local controls.** Hold Control+Option and move to the top or bottom.
+**I need the local controls.** Hold Shift (or your chosen keys) and move to the top or bottom.
 
 **I want to turn it off for a while.** Run `make stop`, and `make install` to bring it back.
 
-**With Control+Option held, the menu bar comes down black and empty.** Run `make stop` and try again. If the bar is still black, macOS is causing it, not this program. Logging out and back in clears it.
+**With the override held, the menu bar comes down black and empty.** Run `make stop` and try again. If the bar is still black, macOS is causing it, not this program. Logging out and back in clears it.
 
 ## Limitations
 
 - It knows only Apple's Screen Sharing app.
 - It reads full-screen state from the undocumented `AXFullScreen` attribute. If a window does not report it, it checks whether the window exactly fills a display.
-- Auto-hidden remote menus and Docks may also need Control+Option to reach the exact edge.
+- Auto-hidden remote menus and Docks may also need the override to reach the exact edge.
 - Side Docks remain accessible. Shared edges stay open where displays meet.
 - The multi-display rules are unit tested, but have only been tried on a single display.
 

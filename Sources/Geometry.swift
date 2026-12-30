@@ -69,9 +69,9 @@ func clamp(_ point: CGPoint, bands: [EdgeBand]) -> CGPoint? {
 }
 
 /// Where the event tap should move a pointer event, or nil to leave it alone.
-/// Only the combination of Control and Option bypasses both edges.
-func adjustedLocation(_ point: CGPoint, flags: CGEventFlags, bands: [EdgeBand]) -> CGPoint? {
-    guard !flags.contains([.maskControl, .maskAlternate]), !bands.isEmpty else { return nil }
+/// Hold all configured modifiers to bypass both edges.
+func adjustedLocation(_ point: CGPoint, flags: CGEventFlags, bands: [EdgeBand], keys: OverrideKeys) -> CGPoint? {
+    guard !flags.contains(keys.flags), !bands.isEmpty else { return nil }
     return clamp(point, bands: bands)
 }
 

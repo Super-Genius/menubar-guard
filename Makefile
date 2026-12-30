@@ -2,6 +2,8 @@ BIN := menubar-guard
 LABEL ?= local.menubar-guard
 PREFIX ?= $(HOME)/local/bin
 MARGIN ?= 8
+KEYS ?= shift
+export KEYS
 
 # zsh passes `PREFIX=~/bin` through without expanding the tilde.
 override PREFIX := $(patsubst ~/%,$(HOME)/%,$(PREFIX))
@@ -35,7 +37,7 @@ help:
 	@echo "make restart     restart the login agent"
 	@echo "make clean       remove $(BUILD)/"
 	@echo ""
-	@echo "Settings: PREFIX=$(PREFIX) LABEL=$(LABEL) MARGIN=$(MARGIN)"
+	@echo "Settings: PREFIX=$(PREFIX) LABEL=$(LABEL) MARGIN=$(MARGIN) KEYS=$$KEYS"
 	@echo "Pass the same PREFIX and LABEL to every target that you passed to install."
 
 build: $(BUILD)/$(BIN)
@@ -60,11 +62,12 @@ test: $(BUILD)/tests $(BUILD)/$(BIN)
 	sh scripts/check-hardened.sh $(BUILD)/$(BIN)
 
 check: $(BUILD)/$(BIN)
-	./$(BUILD)/$(BIN) --check --margin '$(MARGIN)'
+	./$(BUILD)/$(BIN) --check --margin '$(MARGIN)' --keys "$$KEYS"
 
 # Values end up in shell commands, a sed replacement and XML, so only plain
 # path characters are allowed.
 settings:
+	@case "$$KEYS" in ""|*[!a-zA-Z+]*) echo "error: use modifiers joined by + for KEYS" >&2; exit 2;; esac
 	@for value in '$(PREFIX)' '$(HOME)'; do \
 		printf '%s\n' "$$value" | LC_ALL=C grep -Eq '^/[A-Za-z0-9._/+-]+$$' \
 			|| { echo "error: '$$value' must be an absolute path of letters, digits and . _ / + -" >&2; exit 2; }; \
@@ -73,8 +76,8 @@ settings:
 		|| { echo "error: LABEL '$(LABEL)' may contain only letters, digits and . _ -" >&2; exit 2; }
 
 agent: settings build
-	./$(BUILD)/$(BIN) --margin '$(MARGIN)' --version >/dev/null
-	sed -e 's|@BIN@|$(PREFIX)/$(BIN)|' -e 's|@LABEL@|$(LABEL)|' -e 's|@LOG@|$(LOG)|' -e 's|@MARGIN@|$(MARGIN)|' \
+	./$(BUILD)/$(BIN) --margin '$(MARGIN)' --keys "$$KEYS" --version >/dev/null
+	sed -e 's|@BIN@|$(PREFIX)/$(BIN)|' -e 's|@LABEL@|$(LABEL)|' -e 's|@LOG@|$(LOG)|' -e 's|@MARGIN@|$(MARGIN)|' -e "s|@KEYS@|$$KEYS|" \
 		launchd/$(BIN).plist.in > $(BUILD)/agent.plist
 	plutil -lint $(BUILD)/agent.plist
 

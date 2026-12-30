@@ -24,15 +24,17 @@ private enum ExitCode: Int32 {
 }
 
 private let USAGE = """
-usage: menubar-guard [--margin POINTS] [--verbose]
-       menubar-guard --check [--margin POINTS]
+usage: menubar-guard [--margin POINTS] [--keys KEYS] [--verbose]
+       menubar-guard --check [--margin POINTS] [--keys KEYS]
        menubar-guard --version
        menubar-guard --help
 
 While Screen Sharing is the front app and full screen, keeps the pointer a few
-points away from the top and bottom edges. Hold Control+Option to reach
+points away from the top and bottom edges. Hold Shift by default to reach
 the local menu bar or bottom Dock.
 
+  --keys KEYS      hold these modifiers to bypass both guards (default Shift)
+                   join shift, ctrl, option or cmd with +, e.g. ctrl+option
   --margin POINTS  margin at each edge, \(Int(Options.MARGIN_RANGE.lowerBound))-\(Int(Options.MARGIN_RANGE.upperBound)) (default \(describe(margin: Options.DEFAULT_MARGIN)))
   --verbose        log every change in what the program sees, not only on/off
   --check          print what the program sees once, then exit
@@ -63,7 +65,7 @@ private func logError(_ message: String) {
 }
 
 private func stop(_ code: ExitCode) -> Never {
-    activeBands.set([])
+    activeGuard.set(GuardSettings())
     exit(code.rawValue)
 }
 
@@ -132,7 +134,7 @@ private final class Monitor {
     /// Hands the held bands to the tap, and keeps the tap on only while there
     /// is something to enforce.
     private func publish() {
-        activeBands.set(hold.bands)
+        activeGuard.set(GuardSettings(bands: hold.bands, keys: options.keys))
         if hold.bands.isEmpty {
             isTapHeldOff = false
         }
@@ -190,6 +192,7 @@ private final class Monitor {
 
 @MainActor
 private func printCheck(options: Options) {
+    print("override: \(options.keys.label)")
     _ = configureAccessibilityTimeout()
     print("version: \(VERSION)")
     print("accessibility: \(isAccessibilityTrusted() ? "granted" : "not granted") (for the program running this check)")
@@ -216,7 +219,7 @@ private func printCheck(options: Options) {
 /// arguments. launchd sees no exit, so its 30-second restart delay does not
 /// apply. Falls back to exiting when exec fails or was already tried.
 private func restartInPlace(reason: String) -> Never {
-    activeBands.set([])
+    activeGuard.set(GuardSettings())
     guard getenv(RESTARTED_ENV) == nil, let path = Bundle.main.executablePath else {
         log("\(reason); exiting so that launchd starts a fresh copy")
         stop(.restartForPermission)
@@ -324,7 +327,7 @@ private func run(options: Options) -> Never {
     }
     timer.tolerance = POLL_TOLERANCE_SECONDS
     RunLoop.main.add(timer, forMode: .common)
-    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold Control+Option for the local menu bar or bottom Dock")
+    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold \(options.keys.label) for the local menu bar or bottom Dock")
     monitor.refresh()
     RunLoop.main.run()
     stop(.stopped)

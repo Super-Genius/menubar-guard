@@ -46,9 +46,9 @@ The bottom guard measures the margin inward from the last display row (`maxY - 1
 
 The tap moves the pointer on moves, drags, and button presses and releases (left, right and other buttons). An earlier version moved only plain moves. Clicks at the very top then used the original position, and the remote menu bar could not be clicked at the top pixel. Moving every positional event keeps clicks and the visible pointer in the same place.
 
-### Control+Option
+### Override keys
 
-The tap lets events through unchanged while both Control and Option are down. It reads the modifier flags on each pointer event.
+The tap lets events through unchanged while all selected modifiers are down (Shift by default). It reads the modifier flags on each pointer event.
 
 ### More than one display
 
@@ -91,7 +91,7 @@ The program writes line-buffered output, so that each line reaches the launchd l
 
 ## Testing
 
-Every decision lives in the pure files: `Geometry.swift`, `State.swift`, `Options.swift` and `Describe.swift`. They use only CoreGraphics geometry types and Foundation formatting, and `Tests/main.swift` tests them directly. That covers the strip math, the Control+Option bypass, full-screen detection, the hold, the reasons to stay off, tap health, option parsing and every log format.
+Every decision lives in the pure files: `Geometry.swift`, `State.swift`, `Options.swift` and `Describe.swift`. They use only CoreGraphics geometry and modifier flags and Foundation formatting, and `Tests/main.swift` tests them directly. That covers the strip math, the configurable bypass, full-screen detection, the hold, the reasons to stay off, tap health, option parsing and every log format.
 
 `make test` also checks the build itself. `scripts/check-hardened.sh` confirms that the program is signed with the hardened runtime, then starts it with a test library in `DYLD_INSERT_LIBRARIES` and fails if that library runs. It first runs an unhardened copy with the same library, so the check fails if it cannot see an injection at all. With System Integrity Protection off, macOS loads the library even into a hardened program, so on such a Mac, including GitHub's macOS runners, the check confirms the signature only and says that it skipped the injection test.
 

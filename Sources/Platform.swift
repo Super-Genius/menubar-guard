@@ -48,7 +48,12 @@ final class Locked<Value: Sendable>: Sendable {
 
 /// Strips the tap keeps the pointer out of. The monitor publishes them. The
 /// display callback, the signal handlers and every exit path clear them.
-let activeBands = Locked<[EdgeBand]>([])
+struct GuardSettings: Sendable {
+    var bands: [EdgeBand] = []
+    var keys: OverrideKeys = .standard
+}
+
+let activeGuard = Locked(GuardSettings())
 
 let tapDisables = Locked(TapDisables())
 
@@ -79,7 +84,8 @@ private func tapCallback(
         tapDisables.update { $0.byUserInput += 1 }
         notifyMain(TAP_DISABLED)
     default:
-        if let moved = adjustedLocation(event.location, flags: event.flags, bands: activeBands.get()) {
+        let settings = activeGuard.get()
+        if let moved = adjustedLocation(event.location, flags: event.flags, bands: settings.bands, keys: settings.keys) {
             event.location = moved
         }
     }
@@ -187,7 +193,7 @@ private func displayReconfigured(
     flags: CGDisplayChangeSummaryFlags,
     userInfo: UnsafeMutableRawPointer?
 ) {
-    activeBands.set([])
+    activeGuard.set(GuardSettings())
     if flags.contains(.beginConfigurationFlag) {
         let now = uptime()
         displayChangeStartedAt.update { startedAt in
