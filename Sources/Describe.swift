@@ -10,7 +10,9 @@ func describe(_ rect: CGRect) -> String {
 
 /// `x=MIN..MAX,y=TOP..BOTTOM`, in whole points.
 func describe(_ band: EdgeBand) -> String {
-    "x=\(Int(band.minX))..\(Int(band.maxX)),y=\(Int(min(band.boundary, band.target)))..\(Int(max(band.boundary, band.target)))"
+    let span = "\(Int(band.spanStart))..\(Int(band.spanEnd))"
+    let depth = "\(Int(min(band.boundary, band.target)))..\(Int(max(band.boundary, band.target)))"
+    return band.edge.isSide ? "x=\(depth),y=\(span)" : "x=\(span),y=\(depth)"
 }
 
 /// A frame followed by `:full`, `:window`, or `:unknown` when the app does not

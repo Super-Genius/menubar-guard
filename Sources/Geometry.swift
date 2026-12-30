@@ -6,66 +6,90 @@ let FILL_TOLERANCE: CGFloat = 1
 /// Frames with a coordinate beyond this are treated as garbage.
 private let MAX_COORDINATE: CGFloat = 1_000_000
 
-enum Edge: Sendable { case top, bottom }
+enum Edge: Sendable {
+    case top, bottom, left, right
+
+    static func dock(_ orientation: String?) -> Edge {
+        switch orientation?.lowercased() {
+        case "left": return .left
+        case "right": return .right
+        default: return .bottom
+        }
+    }
+
+    var isSide: Bool { self == .left || self == .right }
+    var isMinimum: Bool { self == .top || self == .left }
+
+    func start(_ rect: CGRect) -> CGFloat { isSide ? rect.minY : rect.minX }
+    func end(_ rect: CGRect) -> CGFloat { isSide ? rect.maxY : rect.maxX }
+    func position(_ rect: CGRect, opposite: Bool = false) -> CGFloat {
+        let useMinimum = isMinimum != opposite
+        if isSide { return useMinimum ? rect.minX : rect.maxX }
+        return useMinimum ? rect.minY : rect.maxY
+    }
+}
 
 /// An exposed strip along a display edge.
 /// Coordinates are global display coordinates: origin at the top left of the
 /// main display, Y growing downward. Event locations and Accessibility window
 /// frames use the same space.
 struct EdgeBand: Equatable, Sendable {
-    let minX: CGFloat
-    let maxX: CGFloat
+    let spanStart: CGFloat
+    let spanEnd: CGFloat
     let edge: Edge
     let boundary: CGFloat
     let margin: CGFloat
 
-    // maxY is exclusive. Measure from the last addressable row at the bottom.
-    var target: CGFloat { edge == .top ? boundary + margin : boundary - 1 - margin }
+    // The far bounds are exclusive. Measure from the last addressable row or column.
+    var target: CGFloat { edge.isMinimum ? boundary + margin : boundary - 1 - margin }
 
-    /// The point moved to just inside the display beyond the strip, or nil when the point is not in it.
     func clamped(_ point: CGPoint) -> CGPoint? {
-        let isInSpan = point.x >= minX && point.x < maxX
-        let isInStrip = edge == .top
-            ? point.y >= boundary && point.y < target
-            : point.y < boundary && point.y > target
-        guard isInSpan && isInStrip else { return nil }
-        return CGPoint(x: point.x, y: target)
+        let along = edge.isSide ? point.y : point.x
+        let across = edge.isSide ? point.x : point.y
+        guard along >= spanStart && along < spanEnd else { return nil }
+        let inside = edge.isMinimum
+            ? across >= boundary && across < target
+            : across < boundary && across > target
+        guard inside else { return nil }
+        return edge.isSide ? CGPoint(x: target, y: point.y) : CGPoint(x: point.x, y: target)
     }
 }
 
 /// Leave shared sections open so the pointer can cross between displays.
 func edgeBands(_ edge: Edge, for display: CGRect, displays: [CGRect], margin: CGFloat) -> [EdgeBand] {
-    let boundary = edge == .top ? display.minY : display.maxY
+    let boundary = edge.position(display)
+    let lower = edge.start(display)
+    let upper = edge.end(display)
     let covered = displays
         .filter { other in
             other != display
-                && abs((edge == .top ? other.maxY : other.minY) - boundary) <= FILL_TOLERANCE
-                && other.minX < display.maxX && other.maxX > display.minX
+                && abs(edge.position(other, opposite: true) - boundary) <= FILL_TOLERANCE
+                && edge.start(other) < upper && edge.end(other) > lower
         }
-        .map { (max($0.minX, display.minX), min($0.maxX, display.maxX)) }
+        .map { (max(edge.start($0), lower), min(edge.end($0), upper)) }
         .sorted { $0.0 < $1.0 }
     var bands: [EdgeBand] = []
-    var start = display.minX
+    var start = lower
     for (coverStart, coverEnd) in covered {
         if coverStart > start {
-            bands.append(EdgeBand(minX: start, maxX: coverStart, edge: edge, boundary: boundary, margin: margin))
+            bands.append(EdgeBand(spanStart: start, spanEnd: coverStart, edge: edge, boundary: boundary, margin: margin))
         }
         start = max(start, coverEnd)
     }
-    if start < display.maxX {
-        bands.append(EdgeBand(minX: start, maxX: display.maxX, edge: edge, boundary: boundary, margin: margin))
+    if start < upper {
+        bands.append(EdgeBand(spanStart: start, spanEnd: upper, edge: edge, boundary: boundary, margin: margin))
     }
     return bands
 }
 
-/// The first band's clamp of `point`, or nil when no band applies.
+/// Test the original point against both strips so a corner moves on both axes.
 func clamp(_ point: CGPoint, bands: [EdgeBand]) -> CGPoint? {
+    var result = point
     for band in bands {
-        if let moved = band.clamped(point) {
-            return moved
-        }
+        guard let moved = band.clamped(point) else { continue }
+        if band.edge.isSide { result.x = moved.x } else { result.y = moved.y }
     }
-    return nil
+    return result == point ? nil : result
 }
 
 /// Where the event tap should move a pointer event, or nil to leave it alone.
@@ -135,10 +159,10 @@ func fullScreenTopInset(windows: [WindowInfo], display: CGRect) -> CGFloat? {
 let MAX_TOP_INSET: CGFloat = 80
 
 /// Bands for every display that holds a full-screen window. Only the top needs the inset.
-func bandsForFullScreen(windows: [WindowInfo], displays: [CGRect], margin: CGFloat) -> [EdgeBand] {
+func bandsForFullScreen(windows: [WindowInfo], displays: [CGRect], margin: CGFloat, dock: Edge = .bottom) -> [EdgeBand] {
     displays.flatMap { display -> [EdgeBand] in
         guard let inset = fullScreenTopInset(windows: windows, display: display) else { return [] }
         return edgeBands(.top, for: display, displays: displays, margin: inset + margin)
-            + edgeBands(.bottom, for: display, displays: displays, margin: margin)
+            + edgeBands(dock, for: display, displays: displays, margin: margin)
     }
 }

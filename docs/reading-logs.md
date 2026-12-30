@@ -11,7 +11,7 @@ Each line starts with a UTC timestamp. Problems are written as `error: …` line
 | Log line | Meaning |
 |---|---|
 | `started version=… pid=… margin=… session=…` | The program is running. The event tap exists and is off until it is needed. |
-| `state=on bands=x=0..1920,y=0..8;x=0..1920,y=1071..1080 margin=8 front=screen-sharing windows=[…]` | The guard is on. The two ranges show the top and bottom guards on a 1920 × 1080 display. On a Mac with a camera housing in the screen, the strip also covers the black menu bar area above the full-screen window, so it is taller than the margin. |
+| `state=on bands=x=0..1920,y=0..8;x=0..1920,y=1071..1080 margin=8 front=screen-sharing windows=[…]` | The guard is on. The two ranges show the top and bottom guards on a 1920 × 1080 display. For a side Dock the second range is narrow on the X axis instead. On a Mac with a camera housing in the screen, the strip also covers the black menu bar area above the full-screen window, so it is taller than the margin. |
 | `state=off front=other` / `front=none` | Another app, or no app, came to the front. Other apps are never named in the log. |
 | `state=off front=screen-sharing windows=[…:window]` | Screen Sharing is in front, but no window is full screen. |
 | `state=off front=screen-sharing windows=unreadable` | Screen Sharing's windows could not be read 3 times in a row. |

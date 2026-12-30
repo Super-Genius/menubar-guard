@@ -6,9 +6,9 @@
 [![macOS](https://img.shields.io/badge/macOS-27-black.svg?logo=apple)](https://www.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/swift-6-orange.svg?logo=swift)](https://www.swift.org)
 
-This fork of [tbaur/menubar-guard](https://github.com/tbaur/menubar-guard) guards both edges while Apple's Screen Sharing is frontmost and full screen.
+This fork of [tbaur/menubar-guard](https://github.com/tbaur/menubar-guard) guards the top menu bar and the local Dock edge (bottom, left, or right) while Apple's Screen Sharing is frontmost and full screen.
 
-Hold **Shift** and move to the top for local window controls or to the bottom for the Dock. Release Shift to resume protection on the next pointer event.
+Hold **Shift** and move to the top for local window controls or toward the Dock to reveal it. Release Shift to resume protection on the next pointer event.
 
 ## Choose the override keys
 
@@ -53,7 +53,7 @@ To remove it, run `make uninstall`, then turn it off in Device Control and Data 
 
 ## Permission
 
-The program needs the Accessibility permission, which macOS 27 lists under Device Control and Data Access. It uses it to read the size, position and full-screen state of Screen Sharing's windows, and to move pointer events out of both edge strips. It does not record the screen, read keystrokes, read files or use the network.
+The program needs the Accessibility permission, which macOS 27 lists under Device Control and Data Access. It uses it to read the size, position and full-screen state of Screen Sharing's windows, and to move pointer events out of both edge strips. It reads the local Dock position from macOS preferences. It does not record the screen, read keystrokes, read files or use the network.
 
 The build is signed with the hardened runtime, so macOS refuses to load other code into it while System Integrity Protection is on, as it is by default. Without that, any program running as you could add a library to the login agent and use this permission without macOS asking. `make test` checks the signature and tries such an injection.
 
@@ -93,7 +93,7 @@ Only one copy runs at a time. A second copy waits until the first one exits.
 
 **This Mac's menu bar still comes down.** Put Screen Sharing in full screen and run `make status`. If the last line says `state=off`, the rest of the line says why. If it says `state=on`, the strip is too short for this Mac. Try `make install MARGIN=12`.
 
-**I need the local controls.** Hold Shift (or your chosen keys) and move to the top or bottom.
+**I need the local controls.** Hold Shift (or your chosen keys) and move to the top or the Dock edge.
 
 **I want to turn it off for a while.** Run `make stop`, and `make install` to bring it back.
 
@@ -104,7 +104,7 @@ Only one copy runs at a time. A second copy waits until the first one exits.
 - It knows only Apple's Screen Sharing app.
 - It reads full-screen state from the undocumented `AXFullScreen` attribute. If a window does not report it, it checks whether the window exactly fills a display.
 - Auto-hidden remote menus and Docks may also need the override to reach the exact edge.
-- Side Docks remain accessible. Shared edges stay open where displays meet.
+- The guard follows the local Dock position. If macOS reports no position, the guard uses the bottom. Shared edges stay open where displays meet.
 - The multi-display rules are unit tested, but have only been tried on a single display.
 
 ## Development

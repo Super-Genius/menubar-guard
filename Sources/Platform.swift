@@ -320,7 +320,10 @@ func observeScreenSharing(pid: pid_t, margin: CGFloat) -> Observation {
     guard let windows = accessibilityWindows(pid: pid), !windows.isEmpty else {
         return Observation(sighting: .unreadable, detail: "windows=unreadable")
     }
-    let bands = bandsForFullScreen(windows: windows, displays: activeDisplayBounds(), margin: margin)
+    // Read the local Dock preference during observation, never on the pointer thread.
+    let orientation = CFPreferencesCopyAppValue("orientation" as CFString, "com.apple.dock" as CFString) as? String
+    let bands = bandsForFullScreen(windows: windows, displays: activeDisplayBounds(), margin: margin,
+                                   dock: Edge.dock(orientation))
     return Observation(sighting: .windows(bands), detail: describe(windows: windows))
 }
 

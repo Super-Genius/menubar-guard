@@ -19,11 +19,11 @@ private let RIGHT = CGRect(x: 1600, y: 0, width: 1920, height: 1080)
 private let ABOVE = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
 
 private func bottomBand(_ display: CGRect) -> EdgeBand {
-    EdgeBand(minX: display.minX, maxX: display.maxX, edge: .bottom, boundary: display.maxY, margin: 8)
+    EdgeBand(spanStart: display.minX, spanEnd: display.maxX, edge: .bottom, boundary: display.maxY, margin: 8)
 }
 
 private func band(_ display: CGRect, margin: CGFloat = 2) -> EdgeBand {
-    EdgeBand(minX: display.minX, maxX: display.maxX, edge: .top, boundary: display.minY, margin: margin)
+    EdgeBand(spanStart: display.minX, spanEnd: display.maxX, edge: .top, boundary: display.minY, margin: margin)
 }
 
 // Clamping inside one band.
@@ -37,6 +37,28 @@ do {
     check(main.clamped(CGPoint(x: 1600, y: 0)) == nil, "right edge belongs to the next display")
     check(main.clamped(CGPoint(x: -1, y: 0)) == nil, "point left of display is left alone")
     check(main.clamped(CGPoint(x: 100, y: -1)) == nil, "point on a display above is left alone")
+}
+
+// Follow the local Dock, guard corners on both axes and leave shared edges open.
+do {
+    check(Edge.dock(nil) == .bottom && Edge.dock("unknown") == .bottom, "default Dock position")
+    check(Edge.dock("left") == .left && Edge.dock("right") == .right, "side preferences")
+    let full = WindowInfo(frame: MAIN, isFullScreen: true)
+    for side in [Edge.left, Edge.right] {
+        let bands = bandsForFullScreen(windows: [full], displays: [MAIN], margin: 8, dock: side)
+        let x: CGFloat = side == .left ? 0 : 1599
+        let safe: CGFloat = side == .left ? 8 : 1591
+        let corner = CGPoint(x: x, y: 0)
+        check(clamp(corner, bands: bands) == CGPoint(x: safe, y: 8), "corner guards both axes")
+        check(clamp(CGPoint(x: x, y: 500), bands: bands) == CGPoint(x: safe, y: 500), "side moves X only")
+        check(clamp(CGPoint(x: 800, y: 999), bands: bands) == nil, "bottom stays open for side Dock")
+        check(adjustedLocation(corner, flags: .maskShift, bands: bands, keys: .standard) == nil, "corner override")
+        let neighbor = CGRect(x: side == .left ? -400 : 1600, y: 100, width: 400, height: 600)
+        let split = edgeBands(side, for: MAIN, displays: [MAIN, neighbor], margin: 8)
+        check(clamp(CGPoint(x: x, y: 100), bands: split) == nil, "shared side stays open")
+        check(clamp(CGPoint(x: x, y: 700), bands: split) == CGPoint(x: safe, y: 700), "exposed side guards")
+    }
+    check(edgeBands(.right, for: MAIN, displays: [MAIN, RIGHT], margin: 8).isEmpty, "fully shared side")
 }
 
 // Clamping across displays.
@@ -92,15 +114,15 @@ do {
     let narrowAbove = CGRect(x: 400, y: -600, width: 600, height: 600)
     let split = edgeBands(.top, for: MAIN, displays: [MAIN, narrowAbove], margin: 2)
     check(split == [
-        EdgeBand(minX: 0, maxX: 400, edge: .top, boundary: 0, margin: 2),
-        EdgeBand(minX: 1000, maxX: 1600, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(spanStart: 0, spanEnd: 400, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(spanStart: 1000, spanEnd: 1600, edge: .top, boundary: 0, margin: 2),
     ], "partly covered edge keeps the open parts")
     check(clamp(CGPoint(x: 500, y: 0), bands: split) == nil, "pointer can move up into the display above")
     check(clamp(CGPoint(x: 100, y: 0), bands: split) == CGPoint(x: 100, y: 2), "open part still clamps")
 
     let leftOverhang = CGRect(x: -300, y: -500, width: 500, height: 500)
     check(edgeBands(.top, for: MAIN, displays: [MAIN, leftOverhang], margin: 2) == [
-        EdgeBand(minX: 200, maxX: 1600, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(spanStart: 200, spanEnd: 1600, edge: .top, boundary: 0, margin: 2),
     ], "display overhanging the left side covers only its overlap")
 
     let gapAbove = CGRect(x: 0, y: -1100, width: 1600, height: 1000)
@@ -109,8 +131,8 @@ do {
     let first = CGRect(x: 200, y: -500, width: 600, height: 500)
     let overlapping = CGRect(x: 500, y: -400, width: 500, height: 400)
     check(edgeBands(.top, for: MAIN, displays: [MAIN, overlapping, first], margin: 2) == [
-        EdgeBand(minX: 0, maxX: 200, edge: .top, boundary: 0, margin: 2),
-        EdgeBand(minX: 1000, maxX: 1600, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(spanStart: 0, spanEnd: 200, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(spanStart: 1000, spanEnd: 1600, edge: .top, boundary: 0, margin: 2),
     ], "overlapping displays above merge into one open span")
 
     let nearlyTouching = CGRect(x: 0, y: -1000.5, width: 1600, height: 1000)
@@ -279,7 +301,7 @@ do {
 do {
     check(describe(MAIN) == "1600x1000@0,0", "display format")
     check(describe(ABOVE) == "1920x1080@0,-1080", "negative origin format")
-    check(describe(EdgeBand(minX: 0, maxX: 1920, edge: .top, boundary: 0, margin: 8)) == "x=0..1920,y=0..8", "band format")
+    check(describe(EdgeBand(spanStart: 0, spanEnd: 1920, edge: .top, boundary: 0, margin: 8)) == "x=0..1920,y=0..8", "band format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: true)) == "1600x1000@0,0:full", "full-screen window format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: false)) == "1600x1000@0,0:window", "normal window format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: nil)) == "1600x1000@0,0:unknown", "unknown window format")

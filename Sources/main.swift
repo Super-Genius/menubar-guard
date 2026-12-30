@@ -30,8 +30,8 @@ usage: menubar-guard [--margin POINTS] [--keys KEYS] [--verbose]
        menubar-guard --help
 
 While Screen Sharing is the front app and full screen, keeps the pointer a few
-points away from the top and bottom edges. Hold Shift by default to reach
-the local menu bar or bottom Dock.
+points away from the top and local Dock edges. Hold Shift by default to reach
+the local menu bar or Dock.
 
   --keys KEYS      hold these modifiers to bypass both guards (default Shift)
                    join shift, ctrl, option or cmd with +, e.g. ctrl+option
@@ -327,7 +327,7 @@ private func run(options: Options) -> Never {
     }
     timer.tolerance = POLL_TOLERANCE_SECONDS
     RunLoop.main.add(timer, forMode: .common)
-    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold \(options.keys.label) for the local menu bar or bottom Dock")
+    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold \(options.keys.label) for the local menu bar or Dock")
     monitor.refresh()
     RunLoop.main.run()
     stop(.stopped)

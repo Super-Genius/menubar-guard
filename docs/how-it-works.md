@@ -36,11 +36,11 @@ The hold applies only to unreadable moments. If a read succeeds and shows no ful
 
 Event positions and Accessibility window frames use the same coordinates. The origin is the top left of the main display, and Y grows downward. `CGDisplayBounds` uses the same space. A display's top edge is therefore its smallest Y.
 
-Each full-screen display gets a strip along each horizontal edge. The top strip runs from the top edge down to the top of the full-screen window, then `margin` points further into the window. The default margin is 8 points. In testing, 2 points still let this Mac's menu bar come down, and 8 points did not.
+Each full-screen display gets a top strip and a strip along the local Dock edge. The top strip runs from the top edge down to the top of the full-screen window, then `margin` points further into the window. The default margin is 8 points. In testing, 2 points still let this Mac's menu bar come down, and 8 points did not.
 
 On most displays the full-screen window starts at the top edge, so the strip is just the margin. On a Mac with a camera housing in the screen, such as a notch or Dynamic Island, macOS places full-screen windows below the menu bar area and leaves that area black. The pointer opens this Mac's menu bar anywhere in that black area, so the strip covers all of it. The gap is capped at 80 points, so a frame caught mid-animation cannot block a large part of the screen.
 
-The bottom guard measures the margin inward from the last display row (`maxY - 1`). Only the top guard includes the camera inset. Both guards preserve X and move Y to the nearest safe row.
+During each Screen Sharing check, the monitor reads `orientation` from `com.apple.dock`. Left and right Docks guard X. A bottom Dock or an unknown setting guards Y. Only the top strip includes the camera inset. At a top corner with a side Dock, the tap adjusts both coordinates in one event.
 
 ### Which events are moved
 
@@ -52,7 +52,7 @@ The tap lets events through unchanged while all selected modifiers are down (Shi
 
 ### More than one display
 
-Each guard skips the horizontal spans where a neighboring display touches that edge. This lets the pointer cross between displays, even when the displays differ in width.
+Each guard skips the spans where a neighboring display touches that edge. This lets the pointer cross between displays, even when the displays differ in width.
 
 ## The event tap
 
