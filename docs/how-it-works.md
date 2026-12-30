@@ -32,27 +32,27 @@ Accessibility reads sometimes fail for a moment, and during the full-screen anim
 
 The hold applies only to unreadable moments. If a read succeeds and shows no full-screen window, or another app comes to the front, the guard turns off at once.
 
-## The strip
+## The edge strips
 
 Event positions and Accessibility window frames use the same coordinates. The origin is the top left of the main display, and Y grows downward. `CGDisplayBounds` uses the same space. A display's top edge is therefore its smallest Y.
 
-Each full-screen display gets a strip along its top edge. The strip runs from the top edge down to the top of the full-screen window, then `margin` points further into the window. The default margin is 8 points. In testing, 2 points still let this Mac's menu bar come down, and 8 points did not.
+Each full-screen display gets a strip along each horizontal edge. The top strip runs from the top edge down to the top of the full-screen window, then `margin` points further into the window. The default margin is 8 points. In testing, 2 points still let this Mac's menu bar come down, and 8 points did not.
 
 On most displays the full-screen window starts at the top edge, so the strip is just the margin. On a Mac with a camera housing in the screen, such as a notch or Dynamic Island, macOS places full-screen windows below the menu bar area and leaves that area black. The pointer opens this Mac's menu bar anywhere in that black area, so the strip covers all of it. The gap is capped at 80 points, so a frame caught mid-animation cannot block a large part of the screen.
 
-When an event lands in the strip, the tap moves it to the bottom of the strip and keeps its X. The remote Mac's menu bar is drawn inside the Screen Sharing window at the top of the display, so it is still under the pointer.
+The bottom guard measures the margin inward from the last display row (`maxY - 1`). Only the top guard includes the camera inset. Both guards preserve X and move Y to the nearest safe row.
 
 ### Which events are moved
 
 The tap moves the pointer on moves, drags, and button presses and releases (left, right and other buttons). An earlier version moved only plain moves. Clicks at the very top then used the original position, and the remote menu bar could not be clicked at the top pixel. Moving every positional event keeps clicks and the visible pointer in the same place.
 
-### Shift
+### Control+Option
 
-If Shift is held, the tap leaves the event alone. This is the way to reach this Mac's menu bar while the guard is on.
+The tap lets events through unchanged while both Control and Option are down. It reads the modifier flags on each pointer event.
 
 ### More than one display
 
-A top edge is only a real screen edge where no other display sits directly above it. Where another display touches the edge from above, the pointer has to be able to move up into it. Otherwise the pointer would be trapped on the lower display. So the program splits the edge. It leaves the covered parts open and puts strips only on the parts with nothing above them. The unit tests cover side-by-side displays, a display fully above, a narrow display above that splits the edge, overlapping displays above, a display that overhangs one side, and a display that is near the edge but does not touch it.
+Each guard skips the horizontal spans where a neighboring display touches that edge. This lets the pointer cross between displays, even when the displays differ in width.
 
 ## The event tap
 
@@ -91,7 +91,7 @@ The program writes line-buffered output, so that each line reaches the launchd l
 
 ## Testing
 
-Every decision lives in the pure files: `Geometry.swift`, `State.swift`, `Options.swift` and `Describe.swift`. They use only CoreGraphics geometry types and Foundation formatting, and `Tests/main.swift` tests them directly. That covers the strip math, the Shift bypass, full-screen detection, the hold, the reasons to stay off, tap health, option parsing and every log format.
+Every decision lives in the pure files: `Geometry.swift`, `State.swift`, `Options.swift` and `Describe.swift`. They use only CoreGraphics geometry types and Foundation formatting, and `Tests/main.swift` tests them directly. That covers the strip math, the Control+Option bypass, full-screen detection, the hold, the reasons to stay off, tap health, option parsing and every log format.
 
 `make test` also checks the build itself. `scripts/check-hardened.sh` confirms that the program is signed with the hardened runtime, then starts it with a test library in `DYLD_INSERT_LIBRARIES` and fails if that library runs. It first runs an unhardened copy with the same library, so the check fails if it cannot see an injection at all. With System Integrity Protection off, macOS loads the library even into a hardened program, so on such a Mac, including GitHub's macOS runners, the check confirms the signature only and says that it skipped the injection test.
 

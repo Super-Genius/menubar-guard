@@ -48,7 +48,7 @@ final class Locked<Value: Sendable>: Sendable {
 
 /// Strips the tap keeps the pointer out of. The monitor publishes them. The
 /// display callback, the signal handlers and every exit path clear them.
-let activeBands = Locked<[TopBand]>([])
+let activeBands = Locked<[EdgeBand]>([])
 
 let tapDisables = Locked(TapDisables())
 
@@ -79,8 +79,7 @@ private func tapCallback(
         tapDisables.update { $0.byUserInput += 1 }
         notifyMain(TAP_DISABLED)
     default:
-        let isShiftDown = event.flags.contains(.maskShift)
-        if let moved = adjustedLocation(event.location, isShiftDown: isShiftDown, bands: activeBands.get()) {
+        if let moved = adjustedLocation(event.location, flags: event.flags, bands: activeBands.get()) {
             event.location = moved
         }
     }

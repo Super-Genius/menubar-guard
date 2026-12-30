@@ -30,10 +30,10 @@ usage: menubar-guard [--margin POINTS] [--verbose]
        menubar-guard --help
 
 While Screen Sharing is the front app and full screen, keeps the pointer a few
-points below the top edge of that display, so this Mac's hidden menu bar does
-not slide down over the remote one. Hold Shift to reach this Mac's menu bar.
+points away from the top and bottom edges. Hold Control+Option to reach
+the local menu bar or bottom Dock.
 
-  --margin POINTS  height of the blocked strip, \(Int(Options.MARGIN_RANGE.lowerBound))-\(Int(Options.MARGIN_RANGE.upperBound)) (default \(describe(margin: Options.DEFAULT_MARGIN)))
+  --margin POINTS  margin at each edge, \(Int(Options.MARGIN_RANGE.lowerBound))-\(Int(Options.MARGIN_RANGE.upperBound)) (default \(describe(margin: Options.DEFAULT_MARGIN)))
   --verbose        log every change in what the program sees, not only on/off
   --check          print what the program sees once, then exit
   --version        print the version, then exit
@@ -324,7 +324,7 @@ private func run(options: Options) -> Never {
     }
     timer.tolerance = POLL_TOLERANCE_SECONDS
     RunLoop.main.add(timer, forMode: .common)
-    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold Shift to reach this Mac's menu bar")
+    log("started version=\(VERSION) pid=\(getpid()) margin=\(describe(margin: options.margin)) session=\(monitor.sessionText); hold Control+Option for the local menu bar or bottom Dock")
     monitor.refresh()
     RunLoop.main.run()
     stop(.stopped)

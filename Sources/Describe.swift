@@ -9,8 +9,8 @@ func describe(_ rect: CGRect) -> String {
 }
 
 /// `x=MIN..MAX,y=TOP..BOTTOM`, in whole points.
-func describe(_ band: TopBand) -> String {
-    "x=\(Int(band.minX))..\(Int(band.maxX)),y=\(Int(band.top))..\(Int(band.top + band.margin))"
+func describe(_ band: EdgeBand) -> String {
+    "x=\(Int(band.minX))..\(Int(band.maxX)),y=\(Int(min(band.boundary, band.target)))..\(Int(max(band.boundary, band.target)))"
 }
 
 /// A frame followed by `:full`, `:window`, or `:unknown` when the app does not
@@ -36,7 +36,7 @@ func describe(windows: [WindowInfo]) -> String {
 }
 
 /// The state part of a log line: `state=off`, or `state=on bands=... margin=...`.
-func describeState(bands: [TopBand], margin: CGFloat) -> String {
+func describeState(bands: [EdgeBand], margin: CGFloat) -> String {
     if bands.isEmpty { return "state=off" }
     let text = bands.map { describe($0) }.joined(separator: ";")
     return "state=on bands=\(text) margin=\(describe(margin: margin))"

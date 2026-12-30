@@ -7,14 +7,14 @@ enum Sighting: Equatable, Sendable {
     case unreadable
     /// Screen Sharing is in front and its windows were read. The bands are
     /// empty when no window is full screen.
-    case windows([TopBand])
+    case windows([EdgeBand])
 }
 
 /// Keeps bands in place through brief unreadable moments, and drops them at
 /// once when a read shows no full-screen window or another app is in front.
 struct Hold: Sendable {
     let releaseAfterMisses: Int
-    private(set) var bands: [TopBand] = []
+    private(set) var bands: [EdgeBand] = []
     private var misses = 0
 
     init(releaseAfterMisses: Int) {

@@ -1,16 +1,14 @@
 # menubar-guard
 
-[![Tests](https://github.com/tbaur/menubar-guard/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/tbaur/menubar-guard/actions/workflows/test.yml?query=branch%3Amain)
-[![CodeQL](https://github.com/tbaur/menubar-guard/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/tbaur/menubar-guard/actions/workflows/codeql.yml?query=branch%3Amain)
+[![Tests](https://github.com/Super-Genius/menubar-guard/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Super-Genius/menubar-guard/actions/workflows/test.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/Super-Genius/menubar-guard/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Super-Genius/menubar-guard/actions/workflows/codeql.yml?query=branch%3Amain)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-27-black.svg?logo=apple)](https://www.apple.com/macos/)
 [![Swift](https://img.shields.io/badge/swift-6-orange.svg?logo=swift)](https://www.swift.org)
 
-Guard local hidden menu bar from sliding down over a full-screen Screen Sharing window.
+This fork of [tbaur/menubar-guard](https://github.com/tbaur/menubar-guard) guards both edges while Apple's Screen Sharing is frontmost and full screen.
 
-When you share another Mac's screen in full screen and this Mac hides its menu bar, moving the pointer to the top edge brings this Mac's menu bar down over the remote one. macOS has no setting for "show the menu bar on the desktop, but never in full screen".
-
-While Apple's Screen Sharing app is in front and full screen, menubar-guard keeps the pointer a few points below the top edge of that display. This Mac's menu bar stays hidden, and the remote menu bar is still right under the pointer. Hold Shift to reach this Mac's menu bar. In every other case the program changes nothing, and its event tap is switched off.
+Hold **Control+Option (⌃⌥)** and move to the top for the local menu bar and window controls, or to the bottom for the local Dock. Release either key to resume protection on the next pointer event. Shift alone leaves protection on.
 
 ## Requirements
 
@@ -43,7 +41,7 @@ To remove it, run `make uninstall`, then turn it off in Device Control and Data 
 
 ## Permission
 
-The program needs the Accessibility permission, which macOS 27 lists under Device Control and Data Access. It uses it to read the size, position and full-screen state of Screen Sharing's windows, and to move pointer events out of the top strip. It does not record the screen, read keystrokes, read files or use the network.
+The program needs the Accessibility permission, which macOS 27 lists under Device Control and Data Access. It uses it to read the size, position and full-screen state of Screen Sharing's windows, and to move pointer events out of both edge strips. It does not record the screen, read keystrokes, read files or use the network.
 
 The build is signed with the hardened runtime, so macOS refuses to load other code into it while System Integrity Protection is on, as it is by default. Without that, any program running as you could add a library to the login agent and use this permission without macOS asking. `make test` checks the signature and tries such an injection.
 
@@ -61,7 +59,7 @@ menubar-guard --version | --help
 
 | Option | Meaning |
 |---|---|
-| `--margin POINTS` | How far the blocked strip reaches into the full-screen window, 1 to 40. Default 8. On a Mac with a notch or Dynamic Island, the strip also covers the black menu bar area above the window. |
+| `--margin POINTS` | How far each guard reaches into the full-screen window, 1 to 40. Default 8. On a Mac with a notch or Dynamic Island, the top guard also covers the black menu bar area above the window. |
 | `--verbose` | Log every change in what the program sees, not only on and off. |
 | `--check` | Print what the program sees right now, including Screen Sharing's windows when it is not in front, then exit. |
 
@@ -82,18 +80,18 @@ Only one copy runs at a time. A second copy waits until the first one exits.
 
 **This Mac's menu bar still comes down.** Put Screen Sharing in full screen and run `make status`. If the last line says `state=off`, the rest of the line says why. If it says `state=on`, the strip is too short for this Mac. Try `make install MARGIN=12`.
 
-**I need this Mac's menu bar while in full screen.** Hold Shift and move to the top.
+**I need the local controls.** Hold Control+Option and move to the top or bottom.
 
 **I want to turn it off for a while.** Run `make stop`, and `make install` to bring it back.
 
-**With Shift held, the menu bar comes down black and empty.** Run `make stop` and try again. If the bar is still black, macOS is causing it, not this program. Logging out and back in clears it.
+**With Control+Option held, the menu bar comes down black and empty.** Run `make stop` and try again. If the bar is still black, macOS is causing it, not this program. Logging out and back in clears it.
 
 ## Limitations
 
 - It knows only Apple's Screen Sharing app.
 - It reads full-screen state from the undocumented `AXFullScreen` attribute. If a window does not report it, it checks whether the window exactly fills a display.
-- While the guard is on, the pointer cannot reach the top few points of the display. Anything on the remote Mac that needs the very top edge, like its own auto-hidden menu bar, may not appear.
-- It guards only the top edge, not the Dock.
+- Auto-hidden remote menus and Docks may also need Control+Option to reach the exact edge.
+- Side Docks remain accessible. Shared edges stay open where displays meet.
 - The multi-display rules are unit tested, but have only been tried on a single display.
 
 ## Development

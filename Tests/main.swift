@@ -18,8 +18,12 @@ private let MAIN = CGRect(x: 0, y: 0, width: 1600, height: 1000)
 private let RIGHT = CGRect(x: 1600, y: 0, width: 1920, height: 1080)
 private let ABOVE = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
 
-private func band(_ display: CGRect, margin: CGFloat = 2) -> TopBand {
-    TopBand(minX: display.minX, maxX: display.maxX, top: display.minY, margin: margin)
+private func bottomBand(_ display: CGRect) -> EdgeBand {
+    EdgeBand(minX: display.minX, maxX: display.maxX, edge: .bottom, boundary: display.maxY, margin: 8)
+}
+
+private func band(_ display: CGRect, margin: CGFloat = 2) -> EdgeBand {
+    EdgeBand(minX: display.minX, maxX: display.maxX, edge: .top, boundary: display.minY, margin: margin)
 }
 
 // Clamping inside one band.
@@ -44,48 +48,60 @@ do {
     check(clamp(CGPoint(x: 100, y: -1080), bands: [band(ABOVE)]) == CGPoint(x: 100, y: -1078), "display with negative origin clamps")
 }
 
-// The tap's decision, including Shift.
+// Both edges require both modifiers. A single modifier or Shift still guards.
 do {
-    let bands = [band(MAIN, margin: 8)]
-    let top = CGPoint(x: 100, y: 0)
-    check(adjustedLocation(top, isShiftDown: false, bands: bands) == CGPoint(x: 100, y: 8), "pointer at the top is moved")
-    check(adjustedLocation(top, isShiftDown: true, bands: bands) == nil, "Shift leaves the pointer alone")
-    check(adjustedLocation(top, isShiftDown: false, bands: []) == nil, "no bands leaves the pointer alone")
-    check(adjustedLocation(CGPoint(x: 100, y: 8), isShiftDown: false, bands: bands) == nil, "pointer below the strip is left alone")
+    let bands = bandsForFullScreen(windows: [WindowInfo(frame: MAIN, isFullScreen: true)], displays: [MAIN], margin: 8)
+    let guarded: [CGEventFlags] = [[], .maskShift, .maskControl, .maskAlternate]
+    for (y, expected) in [(0.0, 8.0), (999.0, 991.0), (998.5, 991.0)] {
+        let point = CGPoint(x: 100, y: y)
+        let moved = CGPoint(x: 100, y: expected)
+        for flags in guarded {
+            check(adjustedLocation(point, flags: flags, bands: bands) == moved, "edge stays guarded")
+        }
+        check(adjustedLocation(point, flags: [.maskControl, .maskAlternate], bands: bands) == nil, "both keys override")
+        check(adjustedLocation(point, flags: [], bands: []) == nil, "no bands leaves pointer alone")
+        check(adjustedLocation(moved, flags: [], bands: bands) == nil, "margin stays reachable")
+    }
+    check(clamp(CGPoint(x: 100, y: 1000), bands: bands) == nil, "next display is outside")
+    let below = CGRect(x: 400, y: MAIN.maxY, width: 600, height: 800)
+    let split = edgeBands(.bottom, for: MAIN, displays: [MAIN, below], margin: 1)
+    check(clamp(CGPoint(x: 400, y: 999), bands: split) == nil, "shared bottom stays open")
+    check(clamp(CGPoint(x: 1000, y: 999), bands: split) == CGPoint(x: 1000, y: 998), "minimum margin guards last row")
+    check(edgeBands(.bottom, for: ABOVE, displays: [ABOVE, MAIN, RIGHT], margin: 8).isEmpty, "fully shared bottom stays open")
 }
 
 // Only real screen edges get a band.
 do {
-    check(topBands(for: MAIN, displays: [MAIN], margin: 2) == [band(MAIN)], "lone display gets its whole top edge")
-    check(topBands(for: MAIN, displays: [MAIN, RIGHT], margin: 2) == [band(MAIN)], "display beside it does not change the edge")
-    check(topBands(for: MAIN, displays: [MAIN, ABOVE], margin: 2).isEmpty, "display fully above leaves the edge open")
+    check(edgeBands(.top, for: MAIN, displays: [MAIN], margin: 2) == [band(MAIN)], "lone display gets its whole top edge")
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, RIGHT], margin: 2) == [band(MAIN)], "display beside it does not change the edge")
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, ABOVE], margin: 2).isEmpty, "display fully above leaves the edge open")
 
     let narrowAbove = CGRect(x: 400, y: -600, width: 600, height: 600)
-    let split = topBands(for: MAIN, displays: [MAIN, narrowAbove], margin: 2)
+    let split = edgeBands(.top, for: MAIN, displays: [MAIN, narrowAbove], margin: 2)
     check(split == [
-        TopBand(minX: 0, maxX: 400, top: 0, margin: 2),
-        TopBand(minX: 1000, maxX: 1600, top: 0, margin: 2),
+        EdgeBand(minX: 0, maxX: 400, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(minX: 1000, maxX: 1600, edge: .top, boundary: 0, margin: 2),
     ], "partly covered edge keeps the open parts")
     check(clamp(CGPoint(x: 500, y: 0), bands: split) == nil, "pointer can move up into the display above")
     check(clamp(CGPoint(x: 100, y: 0), bands: split) == CGPoint(x: 100, y: 2), "open part still clamps")
 
     let leftOverhang = CGRect(x: -300, y: -500, width: 500, height: 500)
-    check(topBands(for: MAIN, displays: [MAIN, leftOverhang], margin: 2) == [
-        TopBand(minX: 200, maxX: 1600, top: 0, margin: 2),
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, leftOverhang], margin: 2) == [
+        EdgeBand(minX: 200, maxX: 1600, edge: .top, boundary: 0, margin: 2),
     ], "display overhanging the left side covers only its overlap")
 
     let gapAbove = CGRect(x: 0, y: -1100, width: 1600, height: 1000)
-    check(topBands(for: MAIN, displays: [MAIN, gapAbove], margin: 2) == [band(MAIN)], "display that does not touch the edge is ignored")
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, gapAbove], margin: 2) == [band(MAIN)], "display that does not touch the edge is ignored")
 
     let first = CGRect(x: 200, y: -500, width: 600, height: 500)
     let overlapping = CGRect(x: 500, y: -400, width: 500, height: 400)
-    check(topBands(for: MAIN, displays: [MAIN, overlapping, first], margin: 2) == [
-        TopBand(minX: 0, maxX: 200, top: 0, margin: 2),
-        TopBand(minX: 1000, maxX: 1600, top: 0, margin: 2),
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, overlapping, first], margin: 2) == [
+        EdgeBand(minX: 0, maxX: 200, edge: .top, boundary: 0, margin: 2),
+        EdgeBand(minX: 1000, maxX: 1600, edge: .top, boundary: 0, margin: 2),
     ], "overlapping displays above merge into one open span")
 
     let nearlyTouching = CGRect(x: 0, y: -1000.5, width: 1600, height: 1000)
-    check(topBands(for: MAIN, displays: [MAIN, nearlyTouching], margin: 2).isEmpty, "display within the tolerance counts as touching")
+    check(edgeBands(.top, for: MAIN, displays: [MAIN, nearlyTouching], margin: 2).isEmpty, "display within the tolerance counts as touching")
 }
 
 // Frame sanity.
@@ -125,9 +141,9 @@ do {
     check(fullScreenDisplays(windows: [unknownSmall], displays: [MAIN]).isEmpty, "unknown flag with small frame is ignored")
 
     check(fullScreenDisplays(windows: [], displays: [MAIN]).isEmpty, "no windows means no displays")
-    check(bandsForFullScreen(windows: [fullOnMain], displays: [MAIN, ABOVE], margin: 8).isEmpty, "full screen under another display gets no band")
-    check(bandsForFullScreen(windows: [fullOnMain], displays: [MAIN, RIGHT], margin: 8) == [band(MAIN, margin: 8)], "window at the top edge gets only the margin")
-    check(bandsForFullScreen(windows: [fullOnRight], displays: [MAIN, RIGHT], margin: 8) == [band(RIGHT, margin: 48)], "full screen on the right display bands that display")
+    check(bandsForFullScreen(windows: [fullOnMain], displays: [MAIN, ABOVE], margin: 8) == [bottomBand(MAIN)], "only bottom guarded with display above")
+    check(bandsForFullScreen(windows: [fullOnMain], displays: [MAIN, RIGHT], margin: 8) == [band(MAIN, margin: 8), bottomBand(MAIN)], "window at the top edge gets only the margin")
+    check(bandsForFullScreen(windows: [fullOnRight], displays: [MAIN, RIGHT], margin: 8) == [band(RIGHT, margin: 48), bottomBand(RIGHT)], "full screen on the right display bands that display")
 }
 
 // Full screen below a camera housing.
@@ -136,7 +152,7 @@ do {
     let belowMenuBar = WindowInfo(frame: CGRect(x: 0, y: 38, width: 1512, height: 944), isFullScreen: true)
     check(fullScreenTopInset(windows: [belowMenuBar], display: notched) == 38, "inset is the gap above the window")
     let bands = bandsForFullScreen(windows: [belowMenuBar], displays: [notched], margin: 8)
-    check(bands == [band(notched, margin: 46)], "band covers the black menu bar area plus the margin")
+    check(bands == [band(notched, margin: 46), bottomBand(notched)], "band covers the black menu bar area plus the margin")
     check(clamp(CGPoint(x: 700, y: 20), bands: bands) == CGPoint(x: 700, y: 46), "pointer in the black area moves into the remote menu bar")
     check(clamp(CGPoint(x: 700, y: 46), bands: bands) == nil, "remote menu bar below the band is reachable")
 
@@ -250,7 +266,7 @@ do {
 do {
     check(describe(MAIN) == "1600x1000@0,0", "display format")
     check(describe(ABOVE) == "1920x1080@0,-1080", "negative origin format")
-    check(describe(TopBand(minX: 0, maxX: 1920, top: 0, margin: 8)) == "x=0..1920,y=0..8", "band format")
+    check(describe(EdgeBand(minX: 0, maxX: 1920, edge: .top, boundary: 0, margin: 8)) == "x=0..1920,y=0..8", "band format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: true)) == "1600x1000@0,0:full", "full-screen window format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: false)) == "1600x1000@0,0:window", "normal window format")
     check(describe(WindowInfo(frame: MAIN, isFullScreen: nil)) == "1600x1000@0,0:unknown", "unknown window format")

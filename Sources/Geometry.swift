@@ -6,53 +6,60 @@ let FILL_TOLERANCE: CGFloat = 1
 /// Frames with a coordinate beyond this are treated as garbage.
 private let MAX_COORDINATE: CGFloat = 1_000_000
 
-/// A strip along the top edge of a display that the pointer is kept out of.
+enum Edge: Sendable { case top, bottom }
+
+/// An exposed strip along a display edge.
 /// Coordinates are global display coordinates: origin at the top left of the
 /// main display, Y growing downward. Event locations and Accessibility window
 /// frames use the same space.
-struct TopBand: Equatable, Sendable {
+struct EdgeBand: Equatable, Sendable {
     let minX: CGFloat
     let maxX: CGFloat
-    let top: CGFloat
+    let edge: Edge
+    let boundary: CGFloat
     let margin: CGFloat
 
-    /// The point moved to just below the strip, or nil when the point is not in it.
+    // maxY is exclusive. Measure from the last addressable row at the bottom.
+    var target: CGFloat { edge == .top ? boundary + margin : boundary - 1 - margin }
+
+    /// The point moved to just inside the display beyond the strip, or nil when the point is not in it.
     func clamped(_ point: CGPoint) -> CGPoint? {
         let isInSpan = point.x >= minX && point.x < maxX
-        let isInStrip = point.y >= top && point.y < top + margin
+        let isInStrip = edge == .top
+            ? point.y >= boundary && point.y < target
+            : point.y < boundary && point.y > target
         guard isInSpan && isInStrip else { return nil }
-        return CGPoint(x: point.x, y: top + margin)
+        return CGPoint(x: point.x, y: target)
     }
 }
 
-/// Bands for the parts of `display`'s top edge that are a real screen edge.
-/// Where another display sits directly above, the pointer can keep moving up,
-/// so that part of the edge is left open and the pointer is never trapped.
-func topBands(for display: CGRect, displays: [CGRect], margin: CGFloat) -> [TopBand] {
+/// Leave shared sections open so the pointer can cross between displays.
+func edgeBands(_ edge: Edge, for display: CGRect, displays: [CGRect], margin: CGFloat) -> [EdgeBand] {
+    let boundary = edge == .top ? display.minY : display.maxY
     let covered = displays
         .filter { other in
             other != display
-                && abs(other.maxY - display.minY) <= FILL_TOLERANCE
+                && abs((edge == .top ? other.maxY : other.minY) - boundary) <= FILL_TOLERANCE
                 && other.minX < display.maxX && other.maxX > display.minX
         }
         .map { (max($0.minX, display.minX), min($0.maxX, display.maxX)) }
         .sorted { $0.0 < $1.0 }
-    var bands: [TopBand] = []
+    var bands: [EdgeBand] = []
     var start = display.minX
     for (coverStart, coverEnd) in covered {
         if coverStart > start {
-            bands.append(TopBand(minX: start, maxX: coverStart, top: display.minY, margin: margin))
+            bands.append(EdgeBand(minX: start, maxX: coverStart, edge: edge, boundary: boundary, margin: margin))
         }
         start = max(start, coverEnd)
     }
     if start < display.maxX {
-        bands.append(TopBand(minX: start, maxX: display.maxX, top: display.minY, margin: margin))
+        bands.append(EdgeBand(minX: start, maxX: display.maxX, edge: edge, boundary: boundary, margin: margin))
     }
     return bands
 }
 
 /// The first band's clamp of `point`, or nil when no band applies.
-func clamp(_ point: CGPoint, bands: [TopBand]) -> CGPoint? {
+func clamp(_ point: CGPoint, bands: [EdgeBand]) -> CGPoint? {
     for band in bands {
         if let moved = band.clamped(point) {
             return moved
@@ -62,9 +69,9 @@ func clamp(_ point: CGPoint, bands: [TopBand]) -> CGPoint? {
 }
 
 /// Where the event tap should move a pointer event, or nil to leave it alone.
-/// Holding Shift always leaves it alone.
-func adjustedLocation(_ point: CGPoint, isShiftDown: Bool, bands: [TopBand]) -> CGPoint? {
-    guard !isShiftDown, !bands.isEmpty else { return nil }
+/// Only the combination of Control and Option bypasses both edges.
+func adjustedLocation(_ point: CGPoint, flags: CGEventFlags, bands: [EdgeBand]) -> CGPoint? {
+    guard !flags.contains([.maskControl, .maskAlternate]), !bands.isEmpty else { return nil }
     return clamp(point, bands: bands)
 }
 
@@ -127,11 +134,11 @@ func fullScreenTopInset(windows: [WindowInfo], display: CGRect) -> CGFloat? {
 /// Anything larger is a frame caught mid-animation.
 let MAX_TOP_INSET: CGFloat = 80
 
-/// Bands for every display that holds a full-screen window. Each band covers
-/// the gap above the window, if there is one, plus `margin` points of the window.
-func bandsForFullScreen(windows: [WindowInfo], displays: [CGRect], margin: CGFloat) -> [TopBand] {
-    displays.flatMap { display -> [TopBand] in
+/// Bands for every display that holds a full-screen window. Only the top needs the inset.
+func bandsForFullScreen(windows: [WindowInfo], displays: [CGRect], margin: CGFloat) -> [EdgeBand] {
+    displays.flatMap { display -> [EdgeBand] in
         guard let inset = fullScreenTopInset(windows: windows, display: display) else { return [] }
-        return topBands(for: display, displays: displays, margin: inset + margin)
+        return edgeBands(.top, for: display, displays: displays, margin: inset + margin)
+            + edgeBands(.bottom, for: display, displays: displays, margin: margin)
     }
 }
