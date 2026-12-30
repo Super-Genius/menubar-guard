@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0](https://github.com/Super-Genius/menubar-guard/compare/v1.0.3...v1.0.0) (2026-12-30)
+
+
+### Features
+
+* follow the local Dock edge and guard both axes at menu bar corners ([61a20fc](https://github.com/Super-Genius/menubar-guard/commit/61a20fcdb5866935a0d3fbfe335e3b3875346857))
+* guard both Screen Sharing edges with a Control+Option override ([1b72baf](https://github.com/Super-Genius/menubar-guard/commit/1b72baf632d5c89c75a41bb6d9ff7a7d9526a199))
+* keep the menu bar hidden over full-screen Screen Sharing ([e3d4b7e](https://github.com/Super-Genius/menubar-guard/commit/e3d4b7ee57bf9de8f944f5b55be5e81170ffcce9))
+* make the edge guard override configurable and default to Shift ([8ce9250](https://github.com/Super-Genius/menubar-guard/commit/8ce92503bb0cbae75f3b7e9c34b69c3737a50204))
+* send guarded edge hovers directly to Screen Sharing ([3b8088c](https://github.com/Super-Genius/menubar-guard/commit/3b8088cb60e3708d627c84155e74402f08b11650))
+
+
+### Bug Fixes
+
+* block the whole menu bar area on Macs with a notch ([#14](https://github.com/Super-Genius/menubar-guard/issues/14)) ([6c91e5f](https://github.com/Super-Genius/menubar-guard/commit/6c91e5fcb8dccc984796976916ae30c197a0639e))
+* explain how to grant the permission again after a rebuild ([#4](https://github.com/Super-Genius/menubar-guard/issues/4)) ([926c123](https://github.com/Super-Genius/menubar-guard/commit/926c1232b8f89b474f63d8c29aeec1d35774553d))
+* pick up the permission at once during install ([3e32f8d](https://github.com/Super-Genius/menubar-guard/commit/3e32f8dfd6d048bfbe14d9fc6c40fb46a45ba345))
+* refuse injected libraries by signing with the hardened runtime ([0f56b95](https://github.com/Super-Genius/menubar-guard/commit/0f56b955f76a89a33b5bc162ce4223818eb068fc))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([#2](https://github.com/Super-Genius/menubar-guard/issues/2)) ([b437895](https://github.com/Super-Genius/menubar-guard/commit/b437895eabe1a290a9eb238509162820bd3a55c7))
+
 ## [1.0.3](https://github.com/tbaur/menubar-guard/compare/v1.0.2...v1.0.3) (2026-12-20)
 
 
